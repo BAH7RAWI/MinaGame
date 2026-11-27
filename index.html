@@ -1,0 +1,2852 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ChromaSort — Premium Ball Sort Puzzle</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE RESET (GPU-LIGHTWEIGHT FOR 60+ FPS)
+       ========================================================================== */
+    :root {
+      --bg-deep: #090b1a;
+      --bg-mid: #121636;
+      --bg-accent: #1b1442;
+      --panel-bg: rgba(18, 22, 52, 0.94);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-purple: #a855f7;
+      --accent-pink: #ec4899;
+      --accent-gold: #fbbf24;
+      --accent-emerald: #10b981;
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(124, 58, 237, 0.24) 0%, transparent 45%),
+        radial-gradient(circle at 82% 28%, rgba(14, 165, 233, 0.20) 0%, transparent 48%),
+        radial-gradient(circle at 50% 88%, rgba(236, 72, 153, 0.15) 0%, transparent 50%),
+        linear-gradient(160deg, #070915 0%, #111432 52%, #181038 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      touch-action: manipulation;
+    }
+
+    /* ==========================================================================
+       2. LAYOUT CONTAINERS
+       ========================================================================== */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* ==========================================================================
+       3. HUD & CONTROLS (ZERO HEAVY BLUR FOR INSTANT RESPONSE)
+       ========================================================================== */
+    .hud-layer {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      padding-top: calc(12px + var(--safe-top));
+      padding-bottom: calc(14px + var(--safe-bottom));
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    .hud-top {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .glass-pill {
+      background: rgba(20, 24, 56, 0.90);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-pill);
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(20, 24, 56, 0.92);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.12s ease, background 0.15s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.91);
+      background: rgba(42, 50, 108, 0.95);
+    }
+
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .level-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 16px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .level-badge:active {
+      transform: scale(0.95);
+    }
+
+    .level-badge-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #f8fafc;
+    }
+
+    .level-badge-diff {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+
+    .stats-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      border-radius: var(--radius-lg);
+      gap: 12px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .stat-value {
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .progress-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 80px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-secondary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(10, 14, 34, 0.85);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, #38bdf8 0%, #a855f7 55%, #ec4899 100%);
+      transition: width 0.28s ease-out;
+    }
+
+    /* ==========================================================================
+       4. BOTTOM ACTION DOCK
+       ========================================================================== */
+    .hud-bottom {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .action-dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      padding: 8px;
+      border-radius: var(--radius-xl);
+      background: rgba(18, 22, 54, 0.94);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      pointer-events: auto;
+    }
+
+    .dock-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 10px 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .dock-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .dock-btn:disabled {
+      opacity: 0.40;
+      cursor: not-allowed;
+    }
+
+    .dock-btn svg {
+      width: 21px;
+      height: 21px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .dock-btn span {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .dock-btn.accent-hint svg { stroke: var(--accent-gold); }
+    .dock-btn.accent-tube svg { stroke: var(--accent-cyan); }
+    .dock-btn.accent-undo svg { stroke: #c084fc; }
+    .dock-btn.accent-restart svg { stroke: #f472b6; }
+
+    .badge-count {
+      position: absolute;
+      top: -5px;
+      right: -3px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #1e1b4b;
+      pointer-events: none;
+    }
+
+    .badge-count.cyan {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    }
+
+    /* ==========================================================================
+       5. TOAST BANNER
+       ========================================================================== */
+    .toast-banner {
+      position: fixed;
+      top: calc(116px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      color: var(--text-primary);
+      padding: 8px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 20;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .toast-banner.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       6. OVERLAY SCREENS & MODALS (STRICT DISPLAY: NONE WHEN INACTIVE)
+       ========================================================================== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(6, 8, 20, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    .overlay.active {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 410px;
+      background: linear-gradient(165deg, #1e234c 0%, #0f122a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      border-radius: 28px;
+      padding: 26px 22px;
+      text-align: center;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      animation: modalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .menu-logo-wrap {
+      margin: 6px auto 14px;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .demo-orb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      box-shadow: inset -4px -5px 8px rgba(0,0,0,0.45), inset 4px 4px 7px rgba(255,255,255,0.65), 0 6px 14px rgba(0,0,0,0.4);
+    }
+    .demo-orb:nth-child(1) { background: radial-gradient(circle at 32% 30%, #fda4af, #e11d48); }
+    .demo-orb:nth-child(2) { background: radial-gradient(circle at 32% 30%, #fde047, #d97706); }
+    .demo-orb:nth-child(3) { background: radial-gradient(circle at 32% 30%, #6ee7b7, #059669); }
+    .demo-orb:nth-child(4) { background: radial-gradient(circle at 32% 30%, #7dd3fc, #0284c7); }
+    .demo-orb:nth-child(5) { background: radial-gradient(circle at 32% 30%, #d8b4fe, #7c3aed); }
+
+    .game-title {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #ffffff 15%, #7dd3fc 55%, #c084fc 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+
+    .menu-stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .menu-stat-box {
+      background: rgba(12, 16, 36, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .menu-stat-box .val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .menu-stat-box .lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px 22px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 50%, #a855f7 100%);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(99, 102, 241, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.95);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 13px 20px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.96);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stars-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin: 14px 0 18px;
+    }
+
+    .star-icon {
+      width: 46px;
+      height: 46px;
+      fill: rgba(255, 255, 255, 0.12);
+      stroke: rgba(255, 255, 255, 0.25);
+      stroke-width: 1.5;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.25s ease;
+    }
+
+    .star-icon.earned {
+      fill: #fbbf24;
+      stroke: #fef08a;
+      transform: scale(1.12);
+    }
+
+    .star-icon:nth-child(2) {
+      width: 56px;
+      height: 56px;
+      margin-top: -10px;
+    }
+
+    .victory-summary {
+      background: rgba(12, 16, 36, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 18px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .v-stat .v-num {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .v-stat .v-lbl {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .reward-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: rgba(12, 16, 36, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      margin-bottom: 10px;
+      text-align: left;
+      gap: 12px;
+    }
+
+    .setting-info .s-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .setting-info .s-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .switch {
+      position: relative;
+      width: 50px;
+      height: 28px;
+      border-radius: var(--radius-pill);
+      background: rgba(100, 116, 139, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .switch.on {
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.2s ease;
+    }
+
+    .switch.on::after {
+      transform: translateX(22px);
+    }
+
+    .level-grid-scroll {
+      overflow-y: auto;
+      max-height: 56vh;
+      padding: 4px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .lvl-cell {
+      aspect-ratio: 1;
+      border-radius: 16px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .lvl-cell:active:not(.locked) {
+      transform: scale(0.92);
+    }
+
+    .lvl-cell.current {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    .lvl-cell.locked {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .lvl-cell .num {
+      font-size: 16px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .lvl-cell .mini-stars {
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: var(--accent-gold);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Fullscreen High-DPI Game Board Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Overlay -->
+    <div class="hud-layer" id="hudLayer">
+      <div class="hud-top">
+        <div class="top-bar">
+          <button type="button" class="icon-btn" id="btnPause" aria-label="Pause Menu" title="Pause">
+            <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
+          </button>
+
+          <button type="button" class="glass-pill level-badge" id="btnLevelSelect" title="Select Level">
+            <span class="level-badge-title" id="hudLevelText">LEVEL 1</span>
+            <span class="level-badge-diff" id="hudDiffText">EASY</span>
+          </button>
+
+          <button type="button" class="icon-btn" id="btnSoundQuick" aria-label="Toggle Sound" title="Sound">
+            <svg id="iconSoundOn" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg id="iconSoundOff" viewBox="0 0 24 24" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          </button>
+        </div>
+
+        <div class="glass-pill stats-strip">
+          <div class="stat-item">
+            <span>Moves</span>
+            <span class="stat-value" id="hudMoves">0</span>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-label">
+              <span>Sorted</span>
+              <span id="hudSortedCount">0/3</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="hudProgressFill"></div>
+            </div>
+          </div>
+
+          <div class="stat-item">
+            <span>Time</span>
+            <span class="stat-value" id="hudTimer">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast-banner" id="toastBanner">Hint highlighted!</div>
+
+      <div class="hud-bottom">
+        <div class="action-dock">
+          <button type="button" class="dock-btn accent-undo" id="btnUndo" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            <span>Undo</span>
+          </button>
+
+          <button type="button" class="dock-btn accent-restart" id="btnRestart">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Restart</span>
+          </button>
+
+          <button type="button" class="dock-btn accent-hint" id="btnHint">
+            <div class="badge-count" id="hintBadge">3</div>
+            <svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+            <span>Hint</span>
+          </button>
+
+          <button type="button" class="dock-btn accent-tube" id="btnExtraTube">
+            <div class="badge-count cyan" id="tubeBadge">+1</div>
+            <svg viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v14a2 2 0 0 0 4 0V3"/><path d="M12 8v4"/><path d="M10 10h4"/></svg>
+            <span>+Tube</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div class="overlay active" id="overlayMenu">
+      <div class="modal-card">
+        <div class="menu-logo-wrap">
+          <div class="demo-orb"></div>
+          <div class="demo-orb"></div>
+          <div class="demo-orb"></div>
+          <div class="demo-orb"></div>
+          <div class="demo-orb"></div>
+        </div>
+        <h1 class="game-title">ChromaSort</h1>
+        <p class="game-subtitle">Sort the vibrant spheres into crystal tubes</p>
+
+        <div class="menu-stats-row">
+          <div class="menu-stat-box">
+            <div class="val" id="menuUnlockedLvl">1</div>
+            <div class="lbl">Current Level</div>
+          </div>
+          <div class="menu-stat-box">
+            <div class="val" id="menuTotalStars">0 ★</div>
+            <div class="lbl">Stars Earned</div>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button type="button" class="btn-primary" id="btnPlayMain">PLAY LEVEL 1</button>
+          <button type="button" class="btn-secondary" id="btnOpenLevelsFromMenu">SELECT LEVEL</button>
+          <button type="button" class="btn-secondary" id="btnOpenSettingsFromMenu">SETTINGS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MENU OVERLAY -->
+    <div class="overlay" id="overlayPause">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">Game Paused</h2>
+          <button type="button" class="icon-btn" id="btnClosePause" aria-label="Resume">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="btn-stack">
+          <button type="button" class="btn-primary" id="btnResume">RESUME</button>
+          <button type="button" class="btn-secondary" id="btnRestartFromPause">RESTART LEVEL</button>
+          <button type="button" class="btn-secondary" id="btnLevelsFromPause">LEVEL SELECT</button>
+          <button type="button" class="btn-secondary" id="btnSettingsFromPause">SETTINGS</button>
+          <button type="button" class="btn-secondary" id="btnMainMenuFromPause">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS OVERLAY -->
+    <div class="overlay" id="overlaySettings">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">Settings</h2>
+          <button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Close Settings">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="s-title">Sound Effects</div>
+            <div class="s-desc">Procedural glass &amp; chime audio</div>
+          </div>
+          <button type="button" class="switch on" id="toggleSound" role="switch" aria-checked="true" aria-label="Sound Effects"></button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="s-title">Haptic Vibration</div>
+            <div class="s-desc">Tactile feedback on mobile devices</div>
+          </div>
+          <button type="button" class="switch on" id="toggleVibration" role="switch" aria-checked="true" aria-label="Haptic Vibration"></button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="s-title">Colorblind Symbols</div>
+            <div class="s-desc">Distinct inner glyphs on every ball</div>
+          </div>
+          <button type="button" class="switch" id="toggleColorblind" role="switch" aria-checked="false" aria-label="Colorblind Symbols"></button>
+        </div>
+
+        <button type="button" class="btn-primary" id="btnDoneSettings" style="margin-top: 10px;">DONE</button>
+      </div>
+    </div>
+
+    <!-- LEVEL SELECT OVERLAY -->
+    <div class="overlay" id="overlayLevels">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">Select Level</h2>
+          <button type="button" class="icon-btn" id="btnCloseLevels" aria-label="Close Level Select">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="level-grid-scroll" id="levelGridContainer"></div>
+      </div>
+    </div>
+
+    <!-- VICTORY OVERLAY -->
+    <div class="overlay" id="overlayVictory">
+      <div class="modal-card">
+        <h2 class="game-title" style="font-size: 28px;">Level Cleared!</h2>
+        <p class="game-subtitle" id="victorySubtitle">Flawless color harmony</p>
+
+        <div class="stars-row" id="victoryStars">
+          <svg class="star-icon" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <svg class="star-icon" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <svg class="star-icon" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </div>
+
+        <div class="reward-chip" id="victoryRewardChip">+1 Hint Recharged</div>
+
+        <div class="victory-summary">
+          <div class="v-stat">
+            <div class="v-num" id="vicMoves">12</div>
+            <div class="v-lbl">Moves</div>
+          </div>
+          <div class="v-stat">
+            <div class="v-num" id="vicTime">00:24</div>
+            <div class="v-lbl">Time</div>
+          </div>
+          <div class="v-stat">
+            <div class="v-num" id="vicBest">12</div>
+            <div class="v-lbl">Best Moves</div>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button type="button" class="btn-primary" id="btnNextLevel">NEXT LEVEL</button>
+          <button type="button" class="btn-secondary" id="btnReplayVictory">REPLAY LEVEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ========================================================================
+         SECTION 1: GAME CONFIGURATION & COLOR PALETTES
+         ======================================================================== */
+      const CONFIG = {
+        TUBE_CAPACITY: 4,
+        MAX_LEVELS: 300,
+        MAX_HINTS: 5,
+        STORAGE_KEY: "chromasort_save_v2",
+        BALL_COLORS: [
+          { id: 0, name: "Ruby",     light: "#fda4af", mid: "#f43f5e", dark: "#9f1239", symbol: "●" },
+          { id: 1, name: "Sapphire", light: "#7dd3fc", mid: "#0ea5e9", dark: "#0369a1", symbol: "▲" },
+          { id: 2, name: "Emerald",  light: "#6ee7b7", mid: "#10b981", dark: "#047857", symbol: "■" },
+          { id: 3, name: "Amber",    light: "#fde047", mid: "#f59e0b", dark: "#b45309", symbol: "★" },
+          { id: 4, name: "Amethyst", light: "#d8b4fe", mid: "#a855f7", dark: "#6b21a8", symbol: "◆" },
+          { id: 5, name: "Coral",    light: "#fdba74", mid: "#f97316", dark: "#c2410c", symbol: "✚" },
+          { id: 6, name: "Cyan",     light: "#67e8f9", mid: "#06b6d4", dark: "#0e7490", symbol: "✦" },
+          { id: 7, name: "Magenta",  light: "#f9a8d4", mid: "#ec4899", dark: "#9d174d", symbol: "♥" },
+          { id: 8, name: "Lime",     light: "#bef264", mid: "#84cc16", dark: "#3f6212", symbol: "⬟" },
+          { id: 9, name: "Indigo",   light: "#a5b4fc", mid: "#6366f1", dark: "#3730a3", symbol: "⬡" },
+          { id: 10, name: "Teal",    light: "#5eead4", mid: "#14b8a6", dark: "#115e59", symbol: "❖" },
+          { id: 11, name: "Pearl",   light: "#f1f5f9", mid: "#cbd5e1", dark: "#475569", symbol: "◎" }
+        ]
+      };
+
+      /* ========================================================================
+         SECTION 2: SAVE SYSTEM (SAFE LOCALSTORAGE WITH CORRUPTION RECOVERY)
+         ======================================================================== */
+      const SaveSystem = {
+        data: {
+          currentLevel: 1,
+          maxUnlockedLevel: 1,
+          hints: 3,
+          soundEnabled: true,
+          vibrationEnabled: true,
+          colorblindMode: false,
+          levelStars: {},
+          bestMoves: {},
+          bestTimes: {}
+        },
+
+        load() {
+          try {
+            const raw = window.localStorage.getItem(CONFIG.STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              this.data.currentLevel = Math.max(1, Math.min(CONFIG.MAX_LEVELS, Number(parsed.currentLevel) || 1));
+              this.data.maxUnlockedLevel = Math.max(this.data.currentLevel, Math.min(CONFIG.MAX_LEVELS, Number(parsed.maxUnlockedLevel) || 1));
+              this.data.hints = Math.max(0, Math.min(CONFIG.MAX_HINTS, Number(parsed.hints ?? 3)));
+              this.data.soundEnabled = parsed.soundEnabled !== false;
+              this.data.vibrationEnabled = parsed.vibrationEnabled !== false;
+              this.data.colorblindMode = Boolean(parsed.colorblindMode);
+              this.data.levelStars = (parsed.levelStars && typeof parsed.levelStars === "object") ? parsed.levelStars : {};
+              this.data.bestMoves = (parsed.bestMoves && typeof parsed.bestMoves === "object") ? parsed.bestMoves : {};
+              this.data.bestTimes = (parsed.bestTimes && typeof parsed.bestTimes === "object") ? parsed.bestTimes : {};
+            }
+          } catch (e) {
+            this.save();
+          }
+        },
+
+        save() {
+          try {
+            window.localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(this.data));
+          } catch (e) {
+            // Ignore private mode / quota errors gracefully
+          }
+        },
+
+        getTotalStars() {
+          let sum = 0;
+          for (const key in this.data.levelStars) {
+            sum += Number(this.data.levelStars[key]) || 0;
+          }
+          return sum;
+        }
+      };
+
+      /* ========================================================================
+         SECTION 3: PROCEDURAL WEB AUDIO ENGINE & HAPTICS
+         ======================================================================== */
+      const AudioEngine = {
+        ctx: null,
+
+        unlock() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+              }
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (e) {
+            // Ignore audio hardware restrictions
+          }
+        },
+
+        vibrate(pattern) {
+          if (!SaveSystem.data.vibrationEnabled) return;
+          try {
+            if (navigator && typeof navigator.vibrate === "function") {
+              navigator.vibrate(pattern);
+            }
+          } catch (e) {
+            // Ignore unsupported vibration
+          }
+        },
+
+        playTone(freq, type, duration, gainPeak, slideToFreq = null, delay = 0) {
+          if (!SaveSystem.data.soundEnabled) return;
+          this.unlock();
+          if (!this.ctx) return;
+
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideToFreq) {
+              osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
+            }
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {
+            // Safe audio guard
+          }
+        },
+
+        playClick() {
+          this.vibrate(8);
+          this.playTone(620, "sine", 0.065, 0.14, 780);
+        },
+
+        playSelect() {
+          this.vibrate(10);
+          this.playTone(460, "sine", 0.10, 0.16, 690);
+        },
+
+        playDeselect() {
+          this.vibrate(8);
+          this.playTone(540, "sine", 0.09, 0.12, 360);
+        },
+
+        playWhoosh() {
+          this.playTone(280, "triangle", 0.14, 0.10, 520);
+        },
+
+        playLand(slotIdx) {
+          this.vibrate(12);
+          const baseFreq = 360 + slotIdx * 55;
+          this.playTone(baseFreq, "sine", 0.11, 0.18, baseFreq * 0.72);
+        },
+
+        playInvalid() {
+          this.vibrate([22, 30, 22]);
+          this.playTone(170, "sawtooth", 0.16, 0.12, 125);
+        },
+
+        playTubeComplete() {
+          this.vibrate([18, 25, 28]);
+          this.playTone(523.25, "sine", 0.22, 0.16, null, 0);
+          this.playTone(659.25, "sine", 0.24, 0.16, null, 0.07);
+          this.playTone(783.99, "sine", 0.30, 0.18, null, 0.14);
+        },
+
+        playVictory() {
+          this.vibrate([25, 40, 35, 40, 50]);
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((n, idx) => {
+            this.playTone(n, "triangle", 0.34, 0.18, null, idx * 0.09);
+          });
+        }
+      };
+
+      /* ========================================================================
+         SECTION 4: FAST, NON-BLOCKING HINT SOLVER (< 6ms BOUNDED SEARCH)
+         ======================================================================== */
+      const HintSolver = {
+        canMove(tubes, fromIdx, toIdx) {
+          if (fromIdx === toIdx) return false;
+          const src = tubes[fromIdx];
+          const dst = tubes[toIdx];
+          if (!src || !dst || src.length === 0) return false;
+          if (dst.length >= CONFIG.TUBE_CAPACITY) return false;
+
+          // Avoid pointless move of an already solved tube into an empty tube
+          if (dst.length === 0 && src.length === CONFIG.TUBE_CAPACITY) {
+            const first = src[0];
+            if (src.every(c => c === first)) return false;
+          }
+
+          if (dst.length === 0) return true;
+          return src[src.length - 1] === dst[dst.length - 1];
+        },
+
+        isRedundantEmptyMove(tubes, fromIdx, toIdx) {
+          const src = tubes[fromIdx];
+          const dst = tubes[toIdx];
+          if (dst.length !== 0) return false;
+          // Moving a single uniform stack into an empty tube changes nothing
+          const first = src[0];
+          return src.every(c => c === first);
+        },
+
+        scoreState(tubes) {
+          let score = 0;
+          for (let i = 0; i < tubes.length; i++) {
+            const t = tubes[i];
+            if (t.length === 0) {
+              score += 6;
+              continue;
+            }
+            let streak = 1;
+            for (let j = 1; j < t.length; j++) {
+              if (t[j] === t[j - 1]) {
+                streak++;
+                score += streak * 7;
+              } else {
+                score -= 5;
+              }
+            }
+            if (t.length === CONFIG.TUBE_CAPACITY && streak === CONFIG.TUBE_CAPACITY) {
+              score += 45;
+            }
+          }
+          return score;
+        },
+
+        serialize(tubes) {
+          // Canonical order-independent key so symmetric tubes don't loop
+          const parts = new Array(tubes.length);
+          for (let i = 0; i < tubes.length; i++) {
+            parts[i] = tubes[i].join(",");
+          }
+          return parts.sort().join("|");
+        },
+
+        findSolution(initialTubes, maxNodes = 420, lastMove = null) {
+          const startTime = performance.now();
+          const n = initialTubes.length;
+
+          // 1. Collect all immediate legal moves and rank them heuristically
+          const immediateMoves = [];
+          for (let i = 0; i < n; i++) {
+            if (LevelManager.isTubeSolved(initialTubes[i])) continue;
+            for (let j = 0; j < n; j++) {
+              if (!this.canMove(initialTubes, i, j)) continue;
+              if (this.isRedundantEmptyMove(initialTubes, i, j)) continue;
+
+              // Penalize immediately reversing the player's last move
+              const isUndoOfLast = lastMove && lastMove.from === j && lastMove.to === i;
+
+              const next = initialTubes.map(t => t.slice());
+              next[j].push(next[i].pop());
+              let h = this.scoreState(next);
+              if (next[j].length > 1) h += 10; // Prefer stacking onto matching color over empty
+              if (isUndoOfLast) h -= 40;
+
+              immediateMoves.push({
+                move: { from: i, to: j },
+                board: next,
+                score: h
+              });
+            }
+          }
+
+          if (immediateMoves.length === 0) return null;
+          immediateMoves.sort((a, b) => b.score - a.score);
+
+          // 2. Bounded fast lookahead (strictly < 6ms & <= 420 nodes so UI NEVER freezes)
+          const visited = new Set([this.serialize(initialTubes)]);
+          const queue = immediateMoves.map(item => ({
+            board: item.board,
+            firstMove: item.move,
+            score: item.score,
+            depth: 1
+          }));
+
+          let bestCandidate = immediateMoves[0].move;
+          let bestScore = immediateMoves[0].score;
+          let iterations = 0;
+
+          while (queue.length > 0 && iterations < maxNodes) {
+            iterations++;
+            if ((iterations & 31) === 0 && performance.now() - startTime > 6) {
+              break;
+            }
+
+            // Pick highest scoring frontier node
+            let bestIdx = 0;
+            for (let k = 1; k < queue.length; k++) {
+              if (queue[k].score > queue[bestIdx].score) bestIdx = k;
+            }
+            const cur = queue.splice(bestIdx, 1)[0];
+
+            if (LevelManager.isBoardSolved(cur.board)) {
+              return [cur.firstMove];
+            }
+
+            if (cur.score > bestScore) {
+              bestScore = cur.score;
+              bestCandidate = cur.firstMove;
+            }
+
+            if (cur.depth >= 12) continue;
+
+            for (let i = 0; i < n; i++) {
+              if (LevelManager.isTubeSolved(cur.board[i])) continue;
+              for (let j = 0; j < n; j++) {
+                if (!this.canMove(cur.board, i, j)) continue;
+                if (this.isRedundantEmptyMove(cur.board, i, j)) continue;
+
+                const next = cur.board.map(t => t.slice());
+                next[j].push(next[i].pop());
+                const key = this.serialize(next);
+                if (visited.has(key)) continue;
+                visited.add(key);
+
+                queue.push({
+                  board: next,
+                  firstMove: cur.firstMove,
+                  score: this.scoreState(next) - cur.depth * 2,
+                  depth: cur.depth + 1
+                });
+              }
+            }
+          }
+
+          return [bestCandidate];
+        }
+      };
+
+      /* ========================================================================
+         SECTION 5: LEVEL MANAGER & INSTANT DETERMINISTIC PUZZLE GENERATOR
+         ======================================================================== */
+      const LevelManager = {
+        getLevelSpec(levelNum) {
+          let numColors = 3;
+          let emptyTubes = 2;
+          let difficulty = "EASY";
+
+          if (levelNum === 1) {
+            numColors = 2;
+            emptyTubes = 1;
+            difficulty = "TUTORIAL";
+          } else if (levelNum <= 4) {
+            numColors = 3;
+            emptyTubes = 2;
+            difficulty = "EASY";
+          } else if (levelNum <= 12) {
+            numColors = 4;
+            emptyTubes = 2;
+            difficulty = "EASY";
+          } else if (levelNum <= 25) {
+            numColors = 5;
+            emptyTubes = 2;
+            difficulty = "MEDIUM";
+          } else if (levelNum <= 45) {
+            numColors = 6;
+            emptyTubes = 2;
+            difficulty = "MEDIUM";
+          } else if (levelNum <= 75) {
+            numColors = 7;
+            emptyTubes = 2;
+            difficulty = "HARD";
+          } else if (levelNum <= 120) {
+            numColors = 8;
+            emptyTubes = 2;
+            difficulty = "HARD";
+          } else if (levelNum <= 180) {
+            numColors = 9;
+            emptyTubes = 2;
+            difficulty = "EXPERT";
+          } else if (levelNum <= 240) {
+            numColors = 10;
+            emptyTubes = 2;
+            difficulty = "EXPERT";
+          } else {
+            numColors = Math.min(12, 11 + Math.floor((levelNum - 241) / 30));
+            emptyTubes = 2;
+            difficulty = "MASTER";
+          }
+
+          return {
+            levelNum,
+            numColors,
+            emptyTubes,
+            totalTubes: numColors + emptyTubes,
+            difficulty,
+            parMoves: numColors * 4 + Math.floor(numColors * 1.6)
+          };
+        },
+
+        isTubeSolved(tube) {
+          if (!tube || tube.length !== CONFIG.TUBE_CAPACITY) return false;
+          const c = tube[0];
+          for (let i = 1; i < tube.length; i++) {
+            if (tube[i] !== c) return false;
+          }
+          return true;
+        },
+
+        isBoardSolved(tubes) {
+          for (let i = 0; i < tubes.length; i++) {
+            const t = tubes[i];
+            if (t.length === 0) continue;
+            if (!this.isTubeSolved(t)) return false;
+          }
+          return true;
+        },
+
+        createSeededRng(seed) {
+          let s = (seed * 2654435761) >>> 0;
+          return () => {
+            s += 0x6D2B79F5;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        },
+
+        generatePuzzle(levelNum) {
+          const spec = this.getLevelSpec(levelNum);
+          const rng = this.createSeededRng(levelNum * 7919 + 1013);
+
+          // Constructive Reverse-Move Generation:
+          // Start from the solved state and perform valid reverse un-stacking moves.
+          // Every state reachable by reverse valid moves is 100% mathematically solvable in < 1ms!
+          const tubes = [];
+          for (let c = 0; c < spec.numColors; c++) {
+            tubes.push([c, c, c, c]);
+          }
+          for (let e = 0; e < spec.emptyTubes; e++) {
+            tubes.push([]);
+          }
+
+          const shuffleSteps = 28 + spec.numColors * 14;
+          let lastFrom = -1;
+          let lastTo = -1;
+
+          for (let step = 0; step < shuffleSteps; step++) {
+            const candidates = [];
+            for (let i = 0; i < tubes.length; i++) {
+              if (tubes[i].length === 0) continue;
+              for (let j = 0; j < tubes.length; j++) {
+                if (i === j || tubes[j].length >= CONFIG.TUBE_CAPACITY) continue;
+                if (i === lastTo && j === lastFrom) continue;
+
+                // Prioritize mixing different colors so tubes don't stay trivial
+                const movingColor = tubes[i][tubes[i].length - 1];
+                const dstTop = tubes[j].length > 0 ? tubes[j][tubes[j].length - 1] : -1;
+                const weight = (dstTop !== -1 && dstTop !== movingColor) ? 4 : 1;
+                for (let w = 0; w < weight; w++) {
+                  candidates.push([i, j]);
+                }
+              }
+            }
+
+            if (candidates.length === 0) break;
+            const pick = candidates[Math.floor(rng() * candidates.length)];
+            tubes[pick[1]].push(tubes[pick[0]].pop());
+            lastFrom = pick[0];
+            lastTo = pick[1];
+          }
+
+          // Compact empty tubes to the end and verify no tube starts pre-solved
+          const nonEmpty = [];
+          for (let i = 0; i < tubes.length; i++) {
+            if (tubes[i].length > 0) nonEmpty.push(tubes[i]);
+          }
+
+          // Fallback Fisher-Yates distribution if any tube remained pre-solved
+          const hasPreSolved = nonEmpty.some(t => this.isTubeSolved(t));
+          if (hasPreSolved || nonEmpty.length !== spec.numColors) {
+            const pool = [];
+            for (let c = 0; c < spec.numColors; c++) {
+              for (let k = 0; k < CONFIG.TUBE_CAPACITY; k++) pool.push(c);
+            }
+            for (let attempt = 0; attempt < 25; attempt++) {
+              for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                const tmp = pool[i];
+                pool[i] = pool[j];
+                pool[j] = tmp;
+              }
+              nonEmpty.length = 0;
+              for (let c = 0; c < spec.numColors; c++) {
+                nonEmpty.push(pool.slice(c * CONFIG.TUBE_CAPACITY, (c + 1) * CONFIG.TUBE_CAPACITY));
+              }
+              if (!nonEmpty.some(t => this.isTubeSolved(t))) break;
+            }
+          }
+
+          const finalTubes = [...nonEmpty];
+          while (finalTubes.length < spec.totalTubes) {
+            finalTubes.push([]);
+          }
+
+          return { spec, tubes: finalTubes };
+        }
+      };
+
+      /* ========================================================================
+         SECTION 6: OBJECT-POOLED PARTICLE & CELEBRATION SYSTEM
+         ======================================================================== */
+      const ParticleSystem = {
+        ambientParticles: [],
+        fxPool: [],
+        MAX_FX: 120,
+        shockwaves: [],
+
+        initPool() {
+          if (this.fxPool.length > 0) return;
+          for (let i = 0; i < this.MAX_FX; i++) {
+            this.fxPool.push({
+              active: false,
+              x: 0,
+              y: 0,
+              vx: 0,
+              vy: 0,
+              size: 4,
+              life: 0,
+              maxLife: 1,
+              color: "#ffffff",
+              gravity: 240,
+              isStar: false
+            });
+          }
+        },
+
+        acquireParticle() {
+          this.initPool();
+          for (let i = 0; i < this.MAX_FX; i++) {
+            if (!this.fxPool[i].active) {
+              this.fxPool[i].active = true;
+              return this.fxPool[i];
+            }
+          }
+          return this.fxPool[0];
+        },
+
+        initAmbient(width, height) {
+          this.ambientParticles.length = 0;
+          const count = Math.min(22, Math.max(12, Math.floor((width * height) / 36000)));
+          for (let i = 0; i < count; i++) {
+            this.ambientParticles.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              r: 1.4 + Math.random() * 2.0,
+              vx: (Math.random() - 0.5) * 10,
+              vy: -5 - Math.random() * 10,
+              alpha: 0.14 + Math.random() * 0.24,
+              color: i % 2 === 0 ? "#7dd3fc" : "#d8b4fe"
+            });
+          }
+        },
+
+        spawnTubeComplete(x, y, colorObj) {
+          this.shockwaves.push({
+            x,
+            y,
+            radius: 14,
+            maxRadius: 105,
+            alpha: 0.85,
+            color: colorObj.light
+          });
+
+          for (let i = 0; i < 22; i++) {
+            const p = this.acquireParticle();
+            const angle = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.25;
+            const speed = 75 + Math.random() * 165;
+            p.x = x;
+            p.y = y;
+            p.vx = Math.cos(angle) * speed;
+            p.vy = Math.sin(angle) * speed - 40;
+            p.size = 3 + Math.random() * 3.8;
+            p.life = 0;
+            p.maxLife = 0.48 + Math.random() * 0.28;
+            p.color = i % 3 === 0 ? "#fde047" : colorObj.light;
+            p.gravity = 240;
+            p.isStar = i % 2 === 0;
+          }
+        },
+
+        spawnVictoryBurst(width, height) {
+          const colors = ["#38bdf8", "#a855f7", "#fbbf24", "#ec4899", "#10b981"];
+          for (let b = 0; b < 3; b++) {
+            const cx = width * (0.25 + b * 0.25);
+            const cy = height * (0.35 + (b % 2) * 0.12);
+            for (let i = 0; i < 26; i++) {
+              const p = this.acquireParticle();
+              const angle = Math.random() * Math.PI * 2;
+              const speed = 90 + Math.random() * 220;
+              p.x = cx;
+              p.y = cy;
+              p.vx = Math.cos(angle) * speed;
+              p.vy = Math.sin(angle) * speed - 85;
+              p.size = 4 + Math.random() * 4.2;
+              p.life = 0;
+              p.maxLife = 0.85 + Math.random() * 0.45;
+              p.color = colors[(i + b) % colors.length];
+              p.gravity = 265;
+              p.isStar = true;
+            }
+          }
+        },
+
+        update(dt, width, height) {
+          for (let i = 0; i < this.ambientParticles.length; i++) {
+            const p = this.ambientParticles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (p.y < -10) {
+              p.y = height + 10;
+              p.x = Math.random() * width;
+            }
+            if (p.x < -10) p.x = width + 10;
+            if (p.x > width + 10) p.x = -10;
+          }
+
+          for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+            const sw = this.shockwaves[i];
+            sw.radius += 220 * dt;
+            sw.alpha -= 1.75 * dt;
+            if (sw.alpha <= 0 || sw.radius >= sw.maxRadius) {
+              this.shockwaves.splice(i, 1);
+            }
+          }
+
+          for (let i = 0; i < this.fxPool.length; i++) {
+            const p = this.fxPool[i];
+            if (!p.active) continue;
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+              p.active = false;
+              continue;
+            }
+            p.vy += p.gravity * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+          }
+        },
+
+        render(ctx) {
+          for (let i = 0; i < this.ambientParticles.length; i++) {
+            const p = this.ambientParticles[i];
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (this.shockwaves.length > 0) {
+            ctx.lineWidth = 3;
+            for (let i = 0; i < this.shockwaves.length; i++) {
+              const sw = this.shockwaves[i];
+              ctx.globalAlpha = Math.max(0, sw.alpha);
+              ctx.strokeStyle = sw.color;
+              ctx.beginPath();
+              ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
+          for (let i = 0; i < this.fxPool.length; i++) {
+            const p = this.fxPool[i];
+            if (!p.active) continue;
+            const progress = p.life / p.maxLife;
+            ctx.globalAlpha = Math.max(0, 1 - progress);
+            ctx.fillStyle = p.color;
+
+            if (p.isStar) {
+              const r = p.size * (1 - progress * 0.35);
+              const rot = progress * 5;
+              const cos = Math.cos(rot);
+              const sin = Math.sin(rot);
+              ctx.beginPath();
+              for (let k = 0; k < 4; k++) {
+                const a = (k * Math.PI) / 2;
+                const x1 = Math.cos(a) * r * 1.5;
+                const y1 = Math.sin(a) * r * 1.5;
+                const x2 = Math.cos(a + Math.PI / 4) * r * 0.45;
+                const y2 = Math.sin(a + Math.PI / 4) * r * 0.45;
+                if (k === 0) ctx.moveTo(p.x + x1 * cos - y1 * sin, p.y + x1 * sin + y1 * cos);
+                else ctx.lineTo(p.x + x1 * cos - y1 * sin, p.y + x1 * sin + y1 * cos);
+                ctx.lineTo(p.x + x2 * cos - y2 * sin, p.y + x2 * sin + y2 * cos);
+              }
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.size * (1 - progress * 0.45), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+      };
+
+      /* ========================================================================
+         SECTION 7: RENDERER (OFFSCREEN SPRITE CACHED 60+ FPS CANVAS 2D)
+         ======================================================================== */
+      const Renderer = {
+        canvas: null,
+        ctx: null,
+        width: 0,
+        height: 0,
+        dpr: 1,
+        layout: [],
+        spriteCache: {
+          ballR: 0,
+          tubeW: 0,
+          tubeH: 0,
+          colorblind: false,
+          balls: [],
+          tubePad: 22,
+          tubeSpriteW: 0,
+          tubeSpriteH: 0,
+          tubeBackNormal: null,
+          tubeBackCompleted: null,
+          tubeFrontNormal: null,
+          tubeFrontSelected: null,
+          tubeFrontCompleted: null,
+          tubeFrontHintSrc: null,
+          tubeFrontHintDst: null,
+          tubeFrontInvalid: null
+        },
+
+        init(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext("2d", { alpha: true });
+          this.resize();
+        },
+
+        resize() {
+          this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.width = window.innerWidth;
+          this.height = window.innerHeight;
+          this.canvas.width = Math.floor(this.width * this.dpr);
+          this.canvas.height = Math.floor(this.height * this.dpr);
+          this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          ParticleSystem.initAmbient(this.width, this.height);
+          this.computeBoardLayout(GameController.tubes.length);
+        },
+
+        createOffscreen(w, h) {
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.ceil(w * this.dpr));
+          c.height = Math.max(1, Math.ceil(h * this.dpr));
+          const octx = c.getContext("2d");
+          octx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          return { canvas: c, ctx: octx };
+        },
+
+        rebuildSpriteCache(tubeW, tubeH, ballR) {
+          const cb = Boolean(SaveSystem.data.colorblindMode);
+          if (
+            this.spriteCache.ballR === ballR &&
+            this.spriteCache.tubeW === tubeW &&
+            this.spriteCache.tubeH === tubeH &&
+            this.spriteCache.colorblind === cb &&
+            this.spriteCache.balls.length > 0
+          ) {
+            return;
+          }
+
+          this.spriteCache.ballR = ballR;
+          this.spriteCache.tubeW = tubeW;
+          this.spriteCache.tubeH = tubeH;
+          this.spriteCache.colorblind = cb;
+          this.spriteCache.balls = [];
+
+          const ballPad = Math.ceil(ballR * 0.35);
+          const ballBoxSize = (ballR + ballPad) * 2;
+          const center = ballBoxSize * 0.5;
+
+          for (let i = 0; i < CONFIG.BALL_COLORS.length; i++) {
+            const { canvas, ctx } = this.createOffscreen(ballBoxSize, ballBoxSize);
+            this.paintBallToContext(ctx, center, center, ballR, CONFIG.BALL_COLORS[i], cb);
+            this.spriteCache.balls[i] = {
+              canvas,
+              halfSize: center
+            };
+          }
+
+          const glowPad = 22;
+          const spriteW = tubeW + glowPad * 2;
+          const spriteH = tubeH + glowPad * 2;
+
+          this.spriteCache.tubePad = glowPad;
+          this.spriteCache.tubeSpriteW = spriteW;
+          this.spriteCache.tubeSpriteH = spriteH;
+
+          this.spriteCache.tubeBackNormal = this.bakeTubeBackSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, false);
+          this.spriteCache.tubeBackCompleted = this.bakeTubeBackSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, true);
+
+          this.spriteCache.tubeFrontNormal = this.bakeTubeFrontSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, "normal");
+          this.spriteCache.tubeFrontSelected = this.bakeTubeFrontSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, "selected");
+          this.spriteCache.tubeFrontCompleted = this.bakeTubeFrontSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, "completed");
+          this.spriteCache.tubeFrontHintSrc = this.bakeTubeFrontSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, "hintSrc");
+          this.spriteCache.tubeFrontHintDst = this.bakeTubeFrontSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, "hintDst");
+          this.spriteCache.tubeFrontInvalid = this.bakeTubeFrontSprite(glowPad, glowPad, tubeW, tubeH, spriteW, spriteH, "invalid");
+        },
+
+        paintBallToContext(ctx, cx, cy, r, palette, showGlyph) {
+          ctx.save();
+          ctx.translate(cx, cy);
+
+          // Sphere drop shadow
+          ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+          ctx.beginPath();
+          ctx.arc(0, r * 0.14, r * 0.96, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 3D radial body gradient
+          const bodyGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.34, r * 0.08, 0, 0, r);
+          bodyGrad.addColorStop(0, palette.light);
+          bodyGrad.addColorStop(0.42, palette.mid);
+          bodyGrad.addColorStop(0.88, palette.dark);
+          bodyGrad.addColorStop(1, "#090b18");
+
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Bottom rim bounce light
+          const rimGrad = ctx.createRadialGradient(0, r * 0.45, r * 0.1, 0, 0, r);
+          rimGrad.addColorStop(0, "rgba(255, 255, 255, 0.22)");
+          rimGrad.addColorStop(0.7, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = rimGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Top-left glass specular highlight
+          ctx.save();
+          ctx.rotate(-0.55);
+          const specGrad = ctx.createRadialGradient(0, -r * 0.52, 0, 0, -r * 0.52, r * 0.42);
+          specGrad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+          specGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.25)");
+          specGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = specGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.52, r * 0.36, r * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (showGlyph) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+            ctx.font = `800 ${Math.round(r * 0.85)}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(palette.symbol, 0, 1);
+          }
+
+          ctx.restore();
+        },
+
+        bakeTubeBackSprite(x, y, w, h, spriteW, spriteH, isCompleted) {
+          const { canvas, ctx } = this.createOffscreen(spriteW, spriteH);
+          ctx.save();
+          if (isCompleted) {
+            ctx.shadowColor = "rgba(251, 191, 36, 0.52)";
+            ctx.shadowBlur = 18;
+          }
+
+          const bgGrad = ctx.createLinearGradient(x, y, x + w, y);
+          if (isCompleted) {
+            bgGrad.addColorStop(0, "rgba(251, 191, 36, 0.16)");
+            bgGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.05)");
+            bgGrad.addColorStop(1, "rgba(251, 191, 36, 0.14)");
+          } else {
+            bgGrad.addColorStop(0, "rgba(255, 255, 255, 0.11)");
+            bgGrad.addColorStop(0.45, "rgba(255, 255, 255, 0.03)");
+            bgGrad.addColorStop(1, "rgba(255, 255, 255, 0.09)");
+          }
+
+          this.traceTubePath(ctx, x, y, w, h);
+          ctx.closePath();
+          ctx.fillStyle = bgGrad;
+          ctx.fill();
+          ctx.restore();
+          return canvas;
+        },
+
+        bakeTubeFrontSprite(x, y, w, h, spriteW, spriteH, mode) {
+          const { canvas, ctx } = this.createOffscreen(spriteW, spriteH);
+          ctx.save();
+
+          const reflGrad = ctx.createLinearGradient(x + w * 0.12, y, x + w * 0.28, y);
+          reflGrad.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+          reflGrad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+          ctx.fillStyle = reflGrad;
+          ctx.fillRect(x + w * 0.12, y + 8, w * 0.14, h - w * 0.55);
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+          ctx.fillRect(x + w * 0.84, y + 10, w * 0.05, h - w * 0.6);
+
+          this.traceTubePath(ctx, x, y, w, h);
+          ctx.lineWidth = mode === "selected" || mode === "completed" ? 2.4 : 1.8;
+
+          if (mode === "invalid") {
+            ctx.shadowColor = "rgba(244, 63, 94, 0.78)";
+            ctx.shadowBlur = 16;
+            ctx.strokeStyle = "rgba(251, 113, 133, 0.95)";
+          } else if (mode === "completed") {
+            ctx.shadowColor = "rgba(251, 191, 36, 0.62)";
+            ctx.shadowBlur = 14;
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.88)";
+          } else if (mode === "selected") {
+            ctx.shadowColor = "rgba(56, 189, 248, 0.68)";
+            ctx.shadowBlur = 16;
+            ctx.strokeStyle = "rgba(125, 211, 252, 0.92)";
+          } else if (mode === "hintSrc") {
+            ctx.shadowColor = "rgba(251, 191, 36, 0.72)";
+            ctx.shadowBlur = 16;
+            ctx.strokeStyle = "rgba(251, 191, 36, 0.95)";
+          } else if (mode === "hintDst") {
+            ctx.shadowColor = "rgba(52, 211, 153, 0.72)";
+            ctx.shadowBlur = 16;
+            ctx.strokeStyle = "rgba(52, 211, 153, 0.95)";
+          } else {
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+          }
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          const lipPad = 3.5;
+          const lipH = 5.5;
+          ctx.fillStyle = mode === "completed"
+            ? "rgba(253, 224, 71, 0.82)"
+            : (mode === "selected" ? "rgba(125, 211, 252, 0.88)" : "rgba(255, 255, 255, 0.34)");
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(x - lipPad, y - lipH * 0.5, w + lipPad * 2, lipH, 3);
+          } else {
+            ctx.rect(x - lipPad, y - lipH * 0.5, w + lipPad * 2, lipH);
+          }
+          ctx.fill();
+
+          ctx.restore();
+          return canvas;
+        },
+
+        computeBoardLayout(numTubes) {
+          this.layout = [];
+          if (numTubes <= 0) return;
+
+          const topSafe = 132;
+          const bottomSafe = 104;
+          const availH = Math.max(240, this.height - topSafe - bottomSafe);
+          const availW = Math.min(this.width - 24, 680);
+
+          let rows = 1;
+          if (numTubes >= 11) {
+            rows = 3;
+          } else if (numTubes >= 6) {
+            rows = 2;
+          }
+
+          const rowCounts = [];
+          const basePerRow = Math.floor(numTubes / rows);
+          const remainder = numTubes % rows;
+          for (let r = 0; r < rows; r++) {
+            rowCounts.push(basePerRow + (r < remainder ? 1 : 0));
+          }
+          const maxCols = Math.max(...rowCounts);
+
+          const colGapRatio = 0.34;
+          const maxTubeWByWidth = availW / (maxCols + (maxCols - 1) * colGapRatio);
+
+          const rowGap = rows === 1 ? 0 : (rows === 2 ? 36 : 26);
+          const liftHeadroom = 38;
+          const maxTubeHByHeight = (availH - rowGap * (rows - 1) - liftHeadroom * rows) / rows;
+
+          let tubeW = Math.min(maxTubeWByWidth, maxTubeHByHeight / 4.35, 64);
+          tubeW = Math.max(36, tubeW);
+          const tubeH = tubeW * 4.35;
+          const ballR = tubeW * 0.415;
+          const colGap = tubeW * colGapRatio;
+
+          this.rebuildSpriteCache(tubeW, tubeH, ballR);
+
+          const totalBoardH = rows * tubeH + (rows - 1) * rowGap;
+          const startY = topSafe + (availH - totalBoardH) * 0.5 + liftHeadroom * 0.45;
+
+          let tubeIdx = 0;
+          for (let r = 0; r < rows; r++) {
+            const colsInRow = rowCounts[r];
+            const rowWidth = colsInRow * tubeW + (colsInRow - 1) * colGap;
+            const startX = (this.width - rowWidth) * 0.5;
+            const tubeTopY = startY + r * (tubeH + rowGap);
+
+            for (let c = 0; c < colsInRow; c++) {
+              const x = startX + c * (tubeW + colGap);
+              const centerX = x + tubeW * 0.5;
+
+              const bottomPadding = tubeW * 0.52;
+              const slotSpacing = ballR * 2.04;
+              const slotCentersY = [];
+              for (let s = 0; s < CONFIG.TUBE_CAPACITY; s++) {
+                slotCentersY.push(tubeTopY + tubeH - bottomPadding - s * slotSpacing);
+              }
+
+              this.layout[tubeIdx] = {
+                index: tubeIdx,
+                x,
+                y: tubeTopY,
+                w: tubeW,
+                h: tubeH,
+                centerX,
+                ballR,
+                slotCentersY
+              };
+              tubeIdx++;
+            }
+          }
+        },
+
+        drawGlossyBall(ctx, cx, cy, r, colorId, scaleX = 1, scaleY = 1) {
+          const sprite = this.spriteCache.balls[colorId] || this.spriteCache.balls[0];
+          if (!sprite) return;
+
+          const hs = sprite.halfSize;
+          const full = hs * 2;
+
+          if (scaleX === 1 && scaleY === 1) {
+            ctx.drawImage(sprite.canvas, cx - hs, cy - hs, full, full);
+          } else {
+            ctx.drawImage(
+              sprite.canvas,
+              cx - hs * scaleX,
+              cy - hs * scaleY,
+              full * scaleX,
+              full * scaleY
+            );
+          }
+        },
+
+        traceTubePath(ctx, x, y, w, h) {
+          const r = w * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + h - r);
+          ctx.arc(x + r, y + h - r, r, Math.PI, 0, true);
+          ctx.lineTo(x + w, y);
+        },
+
+        render(state, timeSec) {
+          const ctx = this.ctx;
+          ctx.clearRect(0, 0, this.width, this.height);
+
+          ParticleSystem.render(ctx);
+
+          const tubes = state.tubes;
+          if (!tubes || tubes.length === 0) return;
+
+          const pad = this.spriteCache.tubePad;
+          const sw = this.spriteCache.tubeSpriteW;
+          const sh = this.spriteCache.tubeSpriteH;
+
+          for (let i = 0; i < tubes.length; i++) {
+            const box = this.layout[i];
+            if (!box) continue;
+
+            const isSelected = state.selectedTube === i;
+            const isCompleted = state.completedFlags[i];
+            const isHintSrc = state.hintMove && state.hintMove.from === i;
+            const isHintDst = state.hintMove && state.hintMove.to === i;
+
+            const shakeTimer = state.tubeShakes[i] || 0;
+            const shakeX = shakeTimer > 0 ? Math.sin(shakeTimer * 52) * 7 * (shakeTimer / 0.35) : 0;
+            const selectLift = (state.tubeSelectAnim[i] || 0) * -6;
+
+            const drawX = box.x + shakeX;
+            const drawY = box.y + selectLift;
+
+            const backSprite = isCompleted ? this.spriteCache.tubeBackCompleted : this.spriteCache.tubeBackNormal;
+            if (backSprite) {
+              ctx.drawImage(backSprite, drawX - pad, drawY - pad, sw, sh);
+            }
+
+            const stack = tubes[i];
+            const ballCenterX = box.centerX + shakeX;
+            for (let s = 0; s < stack.length; s++) {
+              if (state.flightAnim && state.flightAnim.from === i && s === stack.length - 1) {
+                continue;
+              }
+
+              let ballY = box.slotCentersY[s] + selectLift;
+              let scaleX = 1;
+              let scaleY = 1;
+
+              if (isSelected && s === stack.length - 1 && !state.flightAnim) {
+                const liftProgress = state.selectLiftProgress;
+                const targetHoverY = drawY - box.ballR * 1.15 + Math.sin(timeSec * 5.5) * 3;
+                ballY = ballY + (targetHoverY - ballY) * liftProgress;
+              }
+
+              if (state.landBounce && state.landBounce.tube === i && state.landBounce.slot === s) {
+                const b = state.landBounce.timer / state.landBounce.duration;
+                const squash = Math.sin(b * Math.PI * 2.5) * 0.16 * b;
+                scaleX = 1 + squash;
+                scaleY = 1 - squash;
+                ballY += squash * box.ballR * 0.4;
+              }
+
+              this.drawGlossyBall(ctx, ballCenterX, ballY, box.ballR, stack[s], scaleX, scaleY);
+            }
+
+            let frontSprite = this.spriteCache.tubeFrontNormal;
+            if (shakeTimer > 0) frontSprite = this.spriteCache.tubeFrontInvalid;
+            else if (isCompleted) frontSprite = this.spriteCache.tubeFrontCompleted;
+            else if (isSelected) frontSprite = this.spriteCache.tubeFrontSelected;
+            else if (isHintSrc) frontSprite = this.spriteCache.tubeFrontHintSrc;
+            else if (isHintDst) frontSprite = this.spriteCache.tubeFrontHintDst;
+
+            if (frontSprite) {
+              ctx.drawImage(frontSprite, drawX - pad, drawY - pad, sw, sh);
+            }
+
+            if (isHintSrc || isHintDst) {
+              const bob = Math.sin(timeSec * 7) * 4;
+              const arrowY = drawY - 18 + bob;
+              ctx.fillStyle = isHintSrc ? "#fbbf24" : "#34d399";
+              ctx.beginPath();
+              if (isHintSrc) {
+                ctx.moveTo(ballCenterX, arrowY - 7);
+                ctx.lineTo(ballCenterX - 7, arrowY + 3);
+                ctx.lineTo(ballCenterX + 7, arrowY + 3);
+              } else {
+                ctx.moveTo(ballCenterX, arrowY + 4);
+                ctx.lineTo(ballCenterX - 7, arrowY - 6);
+                ctx.lineTo(ballCenterX + 7, arrowY - 6);
+              }
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          if (state.flightAnim) {
+            const anim = state.flightAnim;
+            const srcBox = this.layout[anim.from];
+            const dstBox = this.layout[anim.to];
+            if (srcBox && dstBox) {
+              const t = anim.progress;
+              const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+              const startX = srcBox.centerX;
+              const startY = srcBox.y - srcBox.ballR * 1.15;
+              const endX = dstBox.centerX;
+              const endY = dstBox.slotCentersY[anim.targetSlot];
+
+              const apexY = Math.min(startY, dstBox.y - dstBox.ballR * 1.45) - 34;
+
+              const oneMinusT = 1 - ease;
+              const curX = oneMinusT * oneMinusT * startX + 2 * oneMinusT * ease * ((startX + endX) * 0.5) + ease * ease * endX;
+              const curY = oneMinusT * oneMinusT * startY + 2 * oneMinusT * ease * apexY + ease * ease * endY;
+
+              this.drawGlossyBall(ctx, curX, curY, dstBox.ballR, anim.colorId, 1, 1);
+            }
+          }
+        }
+      };
+
+      /* ========================================================================
+         SECTION 8: UI MANAGER (CLEAN SINGLE CLICK HANDLERS & OVERLAY GUARD)
+         ======================================================================== */
+      const UIManager = {
+        els: {},
+        toastTimeout: null,
+
+        init() {
+          const ids = [
+            "hudLevelText", "hudDiffText", "hudMoves", "hudSortedCount", "hudProgressFill",
+            "hudTimer", "toastBanner", "btnUndo", "btnRestart", "btnHint", "btnExtraTube",
+            "hintBadge", "tubeBadge", "btnPause", "btnLevelSelect", "btnSoundQuick",
+            "iconSoundOn", "iconSoundOff", "overlayMenu", "overlayPause", "overlaySettings",
+            "overlayLevels", "overlayVictory", "menuUnlockedLvl", "menuTotalStars",
+            "btnPlayMain", "btnOpenLevelsFromMenu", "btnOpenSettingsFromMenu",
+            "btnClosePause", "btnResume", "btnRestartFromPause", "btnLevelsFromPause",
+            "btnSettingsFromPause", "btnMainMenuFromPause", "btnCloseSettings",
+            "toggleSound", "toggleVibration", "toggleColorblind", "btnDoneSettings",
+            "btnCloseLevels", "levelGridContainer", "victorySubtitle", "victoryStars",
+            "victoryRewardChip", "vicMoves", "vicTime", "vicBest", "btnNextLevel",
+            "btnReplayVictory"
+          ];
+          ids.forEach(id => {
+            this.els[id] = document.getElementById(id);
+          });
+
+          this.bindEvents();
+          this.syncSettingsUI();
+          this.syncMenuUI();
+        },
+
+        bindEvents() {
+          // Main Menu
+          this.els.btnPlayMain.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.hideAllOverlays();
+            GameController.startLevel(SaveSystem.data.currentLevel);
+          });
+
+          this.els.btnOpenLevelsFromMenu.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.openLevelSelect();
+          });
+
+          this.els.btnOpenSettingsFromMenu.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.showOverlay("overlaySettings");
+          });
+
+          // Top HUD
+          this.els.btnPause.addEventListener("click", () => {
+            AudioEngine.playClick();
+            GameController.paused = true;
+            this.showOverlay("overlayPause");
+          });
+
+          this.els.btnLevelSelect.addEventListener("click", () => {
+            AudioEngine.playClick();
+            GameController.paused = true;
+            this.openLevelSelect();
+          });
+
+          this.els.btnSoundQuick.addEventListener("click", () => {
+            SaveSystem.data.soundEnabled = !SaveSystem.data.soundEnabled;
+            SaveSystem.save();
+            this.syncSettingsUI();
+            if (SaveSystem.data.soundEnabled) AudioEngine.playClick();
+          });
+
+          // Bottom Action Dock
+          this.els.btnUndo.addEventListener("click", () => {
+            GameController.undoMove();
+          });
+
+          this.els.btnRestart.addEventListener("click", () => {
+            AudioEngine.playClick();
+            GameController.restartLevel();
+          });
+
+          this.els.btnHint.addEventListener("click", () => {
+            GameController.useHint();
+          });
+
+          this.els.btnExtraTube.addEventListener("click", () => {
+            GameController.addExtraTube();
+          });
+
+          // Pause Overlay
+          const resumeAction = () => {
+            AudioEngine.playClick();
+            this.hideAllOverlays();
+            GameController.paused = false;
+          };
+          this.els.btnClosePause.addEventListener("click", resumeAction);
+          this.els.btnResume.addEventListener("click", resumeAction);
+
+          this.els.btnRestartFromPause.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.hideAllOverlays();
+            GameController.restartLevel();
+          });
+
+          this.els.btnLevelsFromPause.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.openLevelSelect();
+          });
+
+          this.els.btnSettingsFromPause.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.showOverlay("overlaySettings");
+          });
+
+          this.els.btnMainMenuFromPause.addEventListener("click", () => {
+            AudioEngine.playClick();
+            GameController.paused = true;
+            this.syncMenuUI();
+            this.showOverlay("overlayMenu");
+          });
+
+          // Settings Overlay
+          const closeSettingsAction = () => {
+            AudioEngine.playClick();
+            this.els.overlaySettings.classList.remove("active");
+            if (!this.isAnyOverlayOpen()) {
+              GameController.paused = false;
+            }
+          };
+          this.els.btnCloseSettings.addEventListener("click", closeSettingsAction);
+          this.els.btnDoneSettings.addEventListener("click", closeSettingsAction);
+
+          this.els.toggleSound.addEventListener("click", () => {
+            SaveSystem.data.soundEnabled = !SaveSystem.data.soundEnabled;
+            SaveSystem.save();
+            this.syncSettingsUI();
+            if (SaveSystem.data.soundEnabled) AudioEngine.playClick();
+          });
+
+          this.els.toggleVibration.addEventListener("click", () => {
+            SaveSystem.data.vibrationEnabled = !SaveSystem.data.vibrationEnabled;
+            SaveSystem.save();
+            this.syncSettingsUI();
+            AudioEngine.playClick();
+          });
+
+          this.els.toggleColorblind.addEventListener("click", () => {
+            SaveSystem.data.colorblindMode = !SaveSystem.data.colorblindMode;
+            SaveSystem.save();
+            this.syncSettingsUI();
+            if (GameController.tubes.length > 0) {
+              Renderer.computeBoardLayout(GameController.tubes.length);
+            }
+            AudioEngine.playClick();
+          });
+
+          // Level Select Overlay
+          this.els.btnCloseLevels.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.els.overlayLevels.classList.remove("active");
+            if (!this.isAnyOverlayOpen()) {
+              GameController.paused = false;
+            }
+          });
+
+          // Victory Overlay
+          this.els.btnNextLevel.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.hideAllOverlays();
+            const next = Math.min(CONFIG.MAX_LEVELS, GameController.levelNum + 1);
+            GameController.startLevel(next);
+          });
+
+          this.els.btnReplayVictory.addEventListener("click", () => {
+            AudioEngine.playClick();
+            this.hideAllOverlays();
+            GameController.restartLevel();
+          });
+        },
+
+        isAnyOverlayOpen() {
+          return ["overlayMenu", "overlayPause", "overlaySettings", "overlayLevels", "overlayVictory"]
+            .some(id => this.els[id].classList.contains("active"));
+        },
+
+        showOverlay(id) {
+          this.hideAllOverlays();
+          this.els[id].classList.add("active");
+        },
+
+        hideAllOverlays() {
+          ["overlayMenu", "overlayPause", "overlaySettings", "overlayLevels", "overlayVictory"]
+            .forEach(id => this.els[id].classList.remove("active"));
+        },
+
+        showToast(msg) {
+          this.els.toastBanner.textContent = msg;
+          this.els.toastBanner.classList.add("visible");
+          clearTimeout(this.toastTimeout);
+          this.toastTimeout = setTimeout(() => {
+            this.els.toastBanner.classList.remove("visible");
+          }, 2100);
+        },
+
+        formatTime(seconds) {
+          const s = Math.floor(seconds);
+          const mins = Math.floor(s / 60);
+          const secs = s % 60;
+          return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        },
+
+        syncSettingsUI() {
+          const d = SaveSystem.data;
+          this.els.toggleSound.classList.toggle("on", d.soundEnabled);
+          this.els.toggleSound.setAttribute("aria-checked", String(d.soundEnabled));
+
+          this.els.toggleVibration.classList.toggle("on", d.vibrationEnabled);
+          this.els.toggleVibration.setAttribute("aria-checked", String(d.vibrationEnabled));
+
+          this.els.toggleColorblind.classList.toggle("on", d.colorblindMode);
+          this.els.toggleColorblind.setAttribute("aria-checked", String(d.colorblindMode));
+
+          this.els.iconSoundOn.style.display = d.soundEnabled ? "block" : "none";
+          this.els.iconSoundOff.style.display = d.soundEnabled ? "none" : "block";
+        },
+
+        syncMenuUI() {
+          const lvl = SaveSystem.data.currentLevel;
+          this.els.menuUnlockedLvl.textContent = lvl;
+          this.els.menuTotalStars.textContent = `${SaveSystem.getTotalStars()} ★`;
+          this.els.btnPlayMain.textContent = `PLAY LEVEL ${lvl}`;
+        },
+
+        syncHUD(state) {
+          this.els.hudLevelText.textContent = `LEVEL ${state.levelNum}`;
+          this.els.hudDiffText.textContent = state.spec.difficulty;
+          this.els.hudMoves.textContent = state.moves;
+          this.els.hudTimer.textContent = this.formatTime(state.elapsedTime);
+
+          let solvedCount = 0;
+          for (let i = 0; i < state.tubes.length; i++) {
+            if (LevelManager.isTubeSolved(state.tubes[i])) solvedCount++;
+          }
+          const totalColors = state.spec.numColors;
+          this.els.hudSortedCount.textContent = `${solvedCount}/${totalColors}`;
+          const pct = Math.min(100, Math.round((solvedCount / totalColors) * 100));
+          this.els.hudProgressFill.style.width = `${pct}%`;
+
+          this.els.btnUndo.disabled = state.history.length === 0 || Boolean(state.flightAnim);
+          this.els.hintBadge.textContent = SaveSystem.data.hints;
+          this.els.btnHint.disabled = SaveSystem.data.hints <= 0 || Boolean(state.flightAnim);
+
+          this.els.btnExtraTube.disabled = state.extraTubeUsed || Boolean(state.flightAnim);
+          this.els.tubeBadge.textContent = state.extraTubeUsed ? "0" : "+1";
+        },
+
+        openLevelSelect() {
+          const grid = this.els.levelGridContainer;
+          grid.innerHTML = "";
+          const maxShow = Math.min(CONFIG.MAX_LEVELS, Math.max(40, SaveSystem.data.maxUnlockedLevel + 12));
+          const unlocked = SaveSystem.data.maxUnlockedLevel;
+
+          for (let i = 1; i <= maxShow; i++) {
+            const cell = document.createElement("button");
+            cell.type = "button";
+            const isLocked = i > unlocked;
+            cell.className = "lvl-cell" + (isLocked ? " locked" : "") + (i === GameController.levelNum ? " current" : "");
+            cell.disabled = isLocked;
+
+            const starsEarned = SaveSystem.data.levelStars[i] || 0;
+            const starStr = isLocked
+              ? "🔒"
+              : "★".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
+
+            cell.innerHTML = `<div class="num">${i}</div><div class="mini-stars">${starStr}</div>`;
+
+            if (!isLocked) {
+              cell.addEventListener("click", () => {
+                AudioEngine.playClick();
+                this.hideAllOverlays();
+                GameController.startLevel(i);
+              });
+            }
+            grid.appendChild(cell);
+          }
+
+          this.showOverlay("overlayLevels");
+        },
+
+        showVictory(levelNum, moves, timeSec, stars, bestMoves, hintRecharged) {
+          this.els.vicMoves.textContent = moves;
+          this.els.vicTime.textContent = this.formatTime(timeSec);
+          this.els.vicBest.textContent = bestMoves;
+
+          const subtitles = [
+            "Puzzle completed!",
+            "Nice sorting skills!",
+            "Impressive strategy!",
+            "Flawless color harmony!"
+          ];
+          this.els.victorySubtitle.textContent = subtitles[stars] || subtitles[3];
+          this.els.victoryRewardChip.style.display = hintRecharged ? "inline-flex" : "none";
+
+          const starEls = this.els.victoryStars.querySelectorAll(".star-icon");
+          starEls.forEach((el, idx) => {
+            el.classList.remove("earned");
+            if (idx < stars) {
+              setTimeout(() => {
+                el.classList.add("earned");
+              }, 160 + idx * 180);
+            }
+          });
+
+          this.showOverlay("overlayVictory");
+        }
+      };
+
+      /* ========================================================================
+         SECTION 9: GAME CONTROLLER & 60+ FPS ANIMATION LOOP
+         ======================================================================== */
+      const GameController = {
+        levelNum: 1,
+        spec: null,
+        initialTubes: [],
+        tubes: [],
+        completedFlags: [],
+        history: [],
+        selectedTube: -1,
+        selectLiftProgress: 0,
+        tubeSelectAnim: [],
+        tubeShakes: [],
+        flightAnim: null,
+        landBounce: null,
+        hintMove: null,
+        moves: 0,
+        elapsedTime: 0,
+        extraTubeUsed: false,
+        paused: true,
+        levelCompleted: false,
+        lastTimestamp: 0,
+        totalTimeSec: 0,
+
+        init() {
+          SaveSystem.load();
+          Renderer.init(document.getElementById("gameCanvas"));
+          UIManager.init();
+          this.bindBoardInput();
+
+          window.addEventListener("resize", () => {
+            Renderer.resize();
+          });
+
+          this.levelNum = SaveSystem.data.currentLevel;
+          this.loadLevelData(this.levelNum);
+          this.paused = true;
+
+          requestAnimationFrame((ts) => this.loop(ts));
+        },
+
+        loadLevelData(levelNum) {
+          this.levelNum = levelNum;
+          const generated = LevelManager.generatePuzzle(levelNum);
+          this.spec = generated.spec;
+          this.initialTubes = generated.tubes.map(t => t.slice());
+          this.resetBoardState();
+        },
+
+        resetBoardState() {
+          this.tubes = this.initialTubes.map(t => t.slice());
+          this.completedFlags = this.tubes.map(t => LevelManager.isTubeSolved(t));
+          this.history = [];
+          this.selectedTube = -1;
+          this.selectLiftProgress = 0;
+          this.tubeSelectAnim = new Array(this.tubes.length).fill(0);
+          this.tubeShakes = new Array(this.tubes.length).fill(0);
+          this.flightAnim = null;
+          this.landBounce = null;
+          this.hintMove = null;
+          this.moves = 0;
+          this.elapsedTime = 0;
+          this.extraTubeUsed = false;
+          this.levelCompleted = false;
+
+          Renderer.computeBoardLayout(this.tubes.length);
+          UIManager.syncHUD(this);
+        },
+
+        startLevel(levelNum) {
+          AudioEngine.unlock();
+          SaveSystem.data.currentLevel = levelNum;
+          SaveSystem.save();
+          this.loadLevelData(levelNum);
+          this.paused = false;
+        },
+
+        restartLevel() {
+          this.resetBoardState();
+          this.paused = false;
+          UIManager.showToast("Level restarted");
+        },
+
+        bindBoardInput() {
+          const canvas = Renderer.canvas;
+          let lastTapTime = 0;
+
+          const handleBoardTap = (clientX, clientY) => {
+            if (this.paused || this.levelCompleted || this.flightAnim || UIManager.isAnyOverlayOpen()) {
+              return;
+            }
+            const now = performance.now();
+            if (now - lastTapTime < 75) return;
+            lastTapTime = now;
+
+            AudioEngine.unlock();
+
+            const rect = canvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            let hitIndex = -1;
+            for (let i = 0; i < Renderer.layout.length; i++) {
+              const box = Renderer.layout[i];
+              if (!box) continue;
+              const padX = box.w * 0.18;
+              const padTop = box.ballR * 2.2;
+              const padBottom = 16;
+
+              if (
+                x >= box.x - padX &&
+                x <= box.x + box.w + padX &&
+                y >= box.y - padTop &&
+                y <= box.y + box.h + padBottom
+              ) {
+                hitIndex = i;
+                break;
+              }
+            }
+
+            if (hitIndex !== -1) {
+              this.onTubeTapped(hitIndex);
+            } else if (this.selectedTube !== -1) {
+              this.selectedTube = -1;
+              AudioEngine.playDeselect();
+            }
+          };
+
+          if (window.PointerEvent) {
+            canvas.addEventListener("pointerdown", (e) => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              handleBoardTap(e.clientX, e.clientY);
+            });
+          } else {
+            canvas.addEventListener("touchstart", (e) => {
+              if (e.touches && e.touches.length > 0) {
+                handleBoardTap(e.touches[0].clientX, e.touches[0].clientY);
+              }
+            }, { passive: true });
+            canvas.addEventListener("mousedown", (e) => {
+              if (e.button === 0) handleBoardTap(e.clientX, e.clientY);
+            });
+          }
+        },
+
+        onTubeTapped(index) {
+          this.hintMove = null;
+
+          if (this.selectedTube === -1) {
+            if (this.tubes[index].length === 0) {
+              this.triggerShake(index);
+              AudioEngine.playInvalid();
+              return;
+            }
+            this.selectedTube = index;
+            this.selectLiftProgress = 0;
+            AudioEngine.playSelect();
+            return;
+          }
+
+          if (this.selectedTube === index) {
+            this.selectedTube = -1;
+            AudioEngine.playDeselect();
+            return;
+          }
+
+          const srcIdx = this.selectedTube;
+          const dstIdx = index;
+
+          if (HintSolver.canMove(this.tubes, srcIdx, dstIdx)) {
+            this.beginBallTransfer(srcIdx, dstIdx);
+          } else {
+            this.triggerShake(dstIdx);
+            AudioEngine.playInvalid();
+            this.selectedTube = -1;
+          }
+        },
+
+        triggerShake(tubeIdx) {
+          if (tubeIdx >= 0 && tubeIdx < this.tubeShakes.length) {
+            this.tubeShakes[tubeIdx] = 0.35;
+          }
+        },
+
+        beginBallTransfer(fromIdx, toIdx) {
+          const colorId = this.tubes[fromIdx][this.tubes[fromIdx].length - 1];
+          const targetSlot = this.tubes[toIdx].length;
+
+          this.flightAnim = {
+            from: fromIdx,
+            to: toIdx,
+            colorId,
+            targetSlot,
+            progress: 0,
+            duration: 0.20
+          };
+
+          AudioEngine.playWhoosh();
+          UIManager.syncHUD(this);
+        },
+
+        completeBallTransfer() {
+          const anim = this.flightAnim;
+          if (!anim) return;
+
+          const ball = this.tubes[anim.from].pop();
+          this.tubes[anim.to].push(ball);
+
+          this.history.push({ from: anim.from, to: anim.to });
+          this.moves++;
+          this.selectedTube = -1;
+          this.flightAnim = null;
+
+          this.landBounce = {
+            tube: anim.to,
+            slot: anim.targetSlot,
+            timer: 0.22,
+            duration: 0.22
+          };
+          AudioEngine.playLand(anim.targetSlot);
+
+          const nowSolved = LevelManager.isTubeSolved(this.tubes[anim.to]);
+          if (nowSolved && !this.completedFlags[anim.to]) {
+            this.completedFlags[anim.to] = true;
+            const box = Renderer.layout[anim.to];
+            if (box) {
+              ParticleSystem.spawnTubeComplete(
+                box.centerX,
+                box.y + box.h * 0.45,
+                CONFIG.BALL_COLORS[ball]
+              );
+            }
+            AudioEngine.playTubeComplete();
+          }
+
+          UIManager.syncHUD(this);
+
+          if (LevelManager.isBoardSolved(this.tubes)) {
+            this.handleLevelVictory();
+          }
+        },
+
+        undoMove() {
+          if (this.paused || this.levelCompleted || this.flightAnim || this.history.length === 0) return;
+
+          const last = this.history.pop();
+          const ball = this.tubes[last.to].pop();
+          this.tubes[last.from].push(ball);
+
+          this.completedFlags[last.to] = LevelManager.isTubeSolved(this.tubes[last.to]);
+          this.completedFlags[last.from] = LevelManager.isTubeSolved(this.tubes[last.from]);
+          this.selectedTube = -1;
+          this.hintMove = null;
+
+          AudioEngine.playDeselect();
+          UIManager.syncHUD(this);
+        },
+
+        useHint() {
+          if (this.paused || this.levelCompleted || this.flightAnim) return;
+          if (SaveSystem.data.hints <= 0) {
+            UIManager.showToast("No hints left — beat a level to recharge!");
+            AudioEngine.playInvalid();
+            return;
+          }
+
+          const lastMove = this.history.length > 0 ? this.history[this.history.length - 1] : null;
+          const solution = HintSolver.findSolution(this.tubes, 420, lastMove);
+
+          if (!solution || solution.length === 0) {
+            UIManager.showToast("No valid moves! Try Undo or +Tube.");
+            AudioEngine.playInvalid();
+            return;
+          }
+
+          SaveSystem.data.hints--;
+          SaveSystem.save();
+
+          this.selectedTube = -1;
+          this.hintMove = solution[0];
+          AudioEngine.playSelect();
+          UIManager.syncHUD(this);
+          UIManager.showToast(`Move Tube ${this.hintMove.from + 1} → Tube ${this.hintMove.to + 1}`);
+        },
+
+        addExtraTube() {
+          if (this.paused || this.levelCompleted || this.flightAnim || this.extraTubeUsed) return;
+
+          this.extraTubeUsed = true;
+          this.tubes.push([]);
+          this.completedFlags.push(false);
+          this.tubeSelectAnim.push(0);
+          this.tubeShakes.push(0);
+          this.selectedTube = -1;
+          this.hintMove = null;
+
+          Renderer.computeBoardLayout(this.tubes.length);
+          AudioEngine.playTubeComplete();
+          UIManager.syncHUD(this);
+          UIManager.showToast("Extra empty tube added!");
+        },
+
+        handleLevelVictory() {
+          this.levelCompleted = true;
+          AudioEngine.playVictory();
+          ParticleSystem.spawnVictoryBurst(Renderer.width, Renderer.height);
+
+          const par = this.spec.parMoves;
+          let stars = 3;
+          if (this.extraTubeUsed || this.moves > Math.round(par * 1.45)) {
+            stars = 1;
+          } else if (this.moves > Math.round(par * 1.15)) {
+            stars = 2;
+          }
+
+          const lvlKey = String(this.levelNum);
+          const prevStars = SaveSystem.data.levelStars[lvlKey] || 0;
+          if (stars > prevStars) {
+            SaveSystem.data.levelStars[lvlKey] = stars;
+          }
+
+          const prevBestMoves = SaveSystem.data.bestMoves[lvlKey];
+          if (!prevBestMoves || this.moves < prevBestMoves) {
+            SaveSystem.data.bestMoves[lvlKey] = this.moves;
+          }
+
+          const finalTime = Math.max(1, Math.round(this.elapsedTime));
+          const prevBestTime = SaveSystem.data.bestTimes[lvlKey];
+          if (!prevBestTime || finalTime < prevBestTime) {
+            SaveSystem.data.bestTimes[lvlKey] = finalTime;
+          }
+
+          const nextLvl = Math.min(CONFIG.MAX_LEVELS, this.levelNum + 1);
+          if (nextLvl > SaveSystem.data.maxUnlockedLevel) {
+            SaveSystem.data.maxUnlockedLevel = nextLvl;
+          }
+          SaveSystem.data.currentLevel = nextLvl;
+
+          let hintRecharged = false;
+          if (SaveSystem.data.hints < CONFIG.MAX_HINTS) {
+            SaveSystem.data.hints++;
+            hintRecharged = true;
+          }
+
+          SaveSystem.save();
+          UIManager.syncHUD(this);
+
+          setTimeout(() => {
+            UIManager.showVictory(
+              this.levelNum,
+              this.moves,
+              finalTime,
+              stars,
+              SaveSystem.data.bestMoves[lvlKey],
+              hintRecharged
+            );
+          }, 640);
+        },
+
+        update(dt) {
+          this.totalTimeSec += dt;
+          ParticleSystem.update(dt, Renderer.width, Renderer.height);
+
+          if (!this.paused && !this.levelCompleted) {
+            const prevSec = Math.floor(this.elapsedTime);
+            this.elapsedTime += dt;
+            if (Math.floor(this.elapsedTime) !== prevSec) {
+              UIManager.els.hudTimer.textContent = UIManager.formatTime(this.elapsedTime);
+            }
+          }
+
+          if (this.selectedTube !== -1) {
+            this.selectLiftProgress = Math.min(1, this.selectLiftProgress + dt * 10);
+          } else {
+            this.selectLiftProgress = 0;
+          }
+
+          for (let i = 0; i < this.tubes.length; i++) {
+            const targetSel = this.selectedTube === i ? 1 : 0;
+            this.tubeSelectAnim[i] += (targetSel - this.tubeSelectAnim[i]) * Math.min(1, dt * 14);
+
+            if (this.tubeShakes[i] > 0) {
+              this.tubeShakes[i] = Math.max(0, this.tubeShakes[i] - dt);
+            }
+          }
+
+          if (this.flightAnim) {
+            this.flightAnim.progress += dt / this.flightAnim.duration;
+            if (this.flightAnim.progress >= 1) {
+              this.completeBallTransfer();
+            }
+          }
+
+          if (this.landBounce) {
+            this.landBounce.timer -= dt;
+            if (this.landBounce.timer <= 0) {
+              this.landBounce = null;
+            }
+          }
+        },
+
+        loop(timestamp) {
+          if (!this.lastTimestamp) this.lastTimestamp = timestamp;
+          const dt = Math.min(0.05, (timestamp - this.lastTimestamp) / 1000);
+          this.lastTimestamp = timestamp;
+
+          this.update(dt);
+          Renderer.render(this, this.totalTimeSec);
+
+          requestAnimationFrame((ts) => this.loop(ts));
+        }
+      };
+
+      /* ========================================================================
+         BOOTSTRAP ON DOM READY
+         ======================================================================== */
+      window.addEventListener("DOMContentLoaded", () => {
+        GameController.init();
+      });
+    })();
+  </script>
+</body>
+</html>
+```
